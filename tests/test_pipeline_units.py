@@ -166,6 +166,47 @@ def test_duration_bounds_respected():
         assert clip.duration <= config.MAX_CLIP_SECONDS + 1
 
 
+def test_short_video_still_produces_a_clip():
+    """A video shorter than MIN_CLIP_SECONDS (a Short) must not yield zero clips."""
+    tr = Transcript([Segment(0, 0.0, 6.0, "A tiny short with a shocking money fact.")], "en", 6.0)
+    clips = analyzer.find_clips(tr, num_clips=3, mode="viral", use_llm=False)
+    assert len(clips) >= 1
+    assert clips[0].end <= 6.5
+
+
+def test_clips_never_exceed_video_duration():
+    lines = [f"Line {i} with money data and surprising results." for i in range(10)]
+    tr = Transcript([Segment(i, i * 5.0, (i + 1) * 5.0, t) for i, t in enumerate(lines)], "en", 50.0)
+    for clip in analyzer.find_clips(tr, num_clips=5, mode="viral", use_llm=False):
+        assert clip.start >= 0.0
+        assert clip.end <= 50.01
+
+
+def test_num_clips_is_clamped_to_configured_max():
+    from app import config
+
+    lines = [f"Sentence {i} money shocking data results." for i in range(60)]
+    tr = Transcript([Segment(i, i * 6.0, (i + 1) * 6.0, t) for i, t in enumerate(lines)], "en", 360.0)
+    clips = analyzer.find_clips(tr, num_clips=999, mode="viral", use_llm=False)
+    assert len(clips) <= config.MAX_CLIPS_PER_VIDEO
+
+
+def test_unicode_transcript_produces_titles():
+    tr = Transcript(
+        [Segment(i, i * 9.0, (i + 1) * 9.0, f"日本語 {i} 🔥 émoji surprising money data.") for i in range(6)],
+        "ja", 54.0,
+    )
+    clips = analyzer.find_clips(tr, num_clips=2, mode="viral", use_llm=False)
+    assert clips and all(c.title for c in clips)
+
+
+def test_unique_dir_avoids_collisions(tmp_path):
+    from app.utils import unique_dir
+
+    dirs = {unique_dir(tmp_path, "same") for _ in range(3)}
+    assert len(dirs) == 3
+
+
 def test_llm_json_parsing_variants():
     payloads = [
         '{"clips":[{"start":"00:00:10","end":"00:00:45","title":"T","caption":"C"}]}',

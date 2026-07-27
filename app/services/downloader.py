@@ -66,27 +66,6 @@ class _YtdlpLogger:
         self._log(f"ERROR: {_ANSI.sub('', str(msg)).strip()}")
 
 
-def probe_metadata(url: str) -> dict:
-    """Fetch metadata without downloading (used to validate + show titles)."""
-    import yt_dlp
-
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "noplaylist": True,
-        "socket_timeout": 30,
-    }
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-    if info.get("_type") == "playlist":
-        entries = [e for e in (info.get("entries") or []) if e]
-        if not entries:
-            raise DownloadError(f"No playable video found at {url}")
-        info = entries[0]
-    return info
-
-
 def download_video(
     url: str,
     dest_dir: Path,

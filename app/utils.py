@@ -84,17 +84,6 @@ def parse_timestamp(value) -> float:
     return max(0.0, total)
 
 
-def human_duration(seconds: float) -> str:
-    seconds = int(max(0.0, seconds))
-    if seconds < 60:
-        return f"{seconds}s"
-    minutes, secs = divmod(seconds, 60)
-    if minutes < 60:
-        return f"{minutes}m {secs:02d}s"
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours}h {minutes:02d}m"
-
-
 def which(binary: str) -> str | None:
     return shutil.which(binary)
 

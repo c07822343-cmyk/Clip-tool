@@ -494,6 +494,13 @@ def _postprocess(candidates: list[ClipCandidate], transcript: Transcript, num_cl
     total = transcript.duration or (transcript.segments[-1].end if transcript.segments else 0)
     prepared: list[ClipCandidate] = []
 
+    # A video can be shorter than the configured minimum (YouTube Shorts).
+    # In that case the whole video is the clip, so the floor must adapt rather
+    # than discard every candidate.
+    hard_floor = max(5.0, config.MIN_CLIP_SECONDS * 0.5)
+    if total:
+        hard_floor = min(hard_floor, total)
+
     for cand in candidates:
         start, end = _snap_to_segments(cand.start, cand.end, transcript)
         if total:
@@ -508,7 +515,7 @@ def _postprocess(candidates: list[ClipCandidate], transcript: Transcript, num_cl
         if duration > config.MAX_CLIP_SECONDS:
             end = start + config.MAX_CLIP_SECONDS
             duration = end - start
-        if duration < max(5.0, config.MIN_CLIP_SECONDS * 0.5):
+        if duration < hard_floor:
             continue
 
         cand.start, cand.end = start, end

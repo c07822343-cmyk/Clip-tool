@@ -338,10 +338,11 @@ pip install pytest httpx
 pytest tests/ -q
 ```
 
-51 tests covering timestamp parsing, slugification, transcript handling, SRT
+56 tests covering timestamp parsing, slugification, transcript handling, SRT
 generation, heuristic clip selection, LLM JSON parsing (including malformed
-model output), job state and progress, URL validation, and API contracts
-including path-traversal protection. They need no network, FFmpeg, or Ollama.
+model output), job state and progress, URL validation, short-video and unicode
+edge cases, and API contracts including path-traversal protection. They need no
+network, FFmpeg, or Ollama.
 
 ---
 
