@@ -1,0 +1,22 @@
+# Clip-tool — all dependencies are free and open source.
+# Install with:  pip install -r requirements.txt
+
+# --- Web server / API ---
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.27,<1.0
+pydantic>=2.6,<3.0
+python-multipart>=0.0.9
+
+# --- YouTube downloading ---
+# Pinned loosely on purpose: YouTube changes often, keep this updated with
+#   pip install -U yt-dlp
+yt-dlp>=2024.4.9
+
+# --- Local speech-to-text ---
+# faster-whisper runs Whisper via CTranslate2: ~4x faster than openai-whisper
+# on CPU, lower RAM, and no PyTorch download (saves ~2 GB).
+faster-whisper>=1.0.0
+
+# --- Testing (optional) ---
+pytest>=8.0; python_version >= "3.9"
+httpx>=0.26

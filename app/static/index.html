@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Clip-tool — local YouTube clipping</title>
+<link rel="stylesheet" href="/static/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✂️</text></svg>" />
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">✂</span>
+      <div>
+        <h1>Clip-tool</h1>
+        <p class="brand-sub">100% local · 100% free · no cloud, no API keys</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="setupBtn" class="btn btn-ghost" type="button">
+        <span id="depDot" class="dot dot-pending"></span> Setup
+      </button>
+      <button id="themeBtn" class="btn btn-ghost" type="button" title="Toggle light/dark">🌙</button>
+    </div>
+  </header>
+
+  <div id="depBanner" class="banner hidden"></div>
+
+  <main class="layout">
+
+    <!-- ============ Left: controls ============ -->
+    <section class="panel controls">
+      <h2 class="panel-title">New job</h2>
+
+      <label class="field">
+        <span class="label">YouTube URLs <em>one per line, up to <span id="maxUrls">10</span></em></span>
+        <textarea id="urls" rows="5" spellcheck="false"
+          placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."></textarea>
+        <span class="hint" id="urlCount">0 URLs</span>
+      </label>
+
+      <label class="field">
+        <span class="label">Clips per video <strong id="clipsValue" class="value-pill">3</strong></span>
+        <input id="clipsPerVideo" type="range" min="1" max="10" value="3" />
+        <div class="range-scale"><span>1</span><span>5</span><span>10</span></div>
+      </label>
+
+      <div class="field">
+        <span class="label">Clip mode</span>
+        <div id="modeGrid" class="mode-grid"></div>
+        <textarea id="customPrompt" class="hidden" rows="3"
+          placeholder="Describe the clips you want, e.g. 'moments where the guest disagrees with the host, or gives concrete numbers'"></textarea>
+      </div>
+
+      <details class="advanced">
+        <summary>Advanced options</summary>
+        <div class="advanced-body">
+          <label class="switch">
+            <input id="burnSubtitles" type="checkbox" />
+            <span>Burn in subtitles <em>from the transcript</em></span>
+          </label>
+          <label class="switch">
+            <input id="useLlm" type="checkbox" checked />
+            <span>Use local LLM <em>Ollama; falls back to heuristics</em></span>
+          </label>
+          <label class="switch">
+            <input id="reencode" type="checkbox" />
+            <span>Re-encode for accuracy <em>slower, frame-exact cuts</em></span>
+          </label>
+
+          <label class="field compact">
+            <span class="label">Aspect ratio</span>
+            <select id="orientation">
+              <option value="auto">Auto — vertical 9:16 for shorts</option>
+              <option value="vertical">Force vertical 9:16</option>
+              <option value="horizontal">Force horizontal 16:9</option>
+              <option value="source">Keep source framing (fastest)</option>
+            </select>
+          </label>
+
+          <label class="field compact">
+            <span class="label">Whisper model</span>
+            <select id="whisperModel"></select>
+            <span class="hint">Bigger = more accurate, slower. "small" suits most CPUs.</span>
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button id="startBtn" class="btn btn-primary" type="button">Generate clips</button>
+        <button id="cancelBtn" class="btn btn-danger hidden" type="button">Cancel job</button>
+      </div>
+      <p id="formError" class="form-error hidden"></p>
+    </section>
+
+    <!-- ============ Right: progress + results ============ -->
+    <section class="panel results">
+      <div class="results-head">
+        <h2 class="panel-title">Progress &amp; results</h2>
+        <div class="results-head-actions">
+          <button id="libraryBtn" class="btn btn-ghost btn-sm" type="button">Library</button>
+          <button id="zipAllBtn" class="btn btn-ghost btn-sm hidden" type="button">⬇ ZIP all clips</button>
+        </div>
+      </div>
+
+      <div id="overall" class="overall hidden">
+        <div class="overall-head">
+          <span id="overallLabel">Working...</span>
+          <span id="overallPct">0%</span>
+        </div>
+        <div class="progress"><div id="overallBar" class="progress-fill"></div></div>
+        <div class="stage-track" id="stageTrack">
+          <div class="stage" data-stage="downloading"><span class="stage-dot"></span>Downloading</div>
+          <div class="stage" data-stage="transcribing"><span class="stage-dot"></span>Transcribing</div>
+          <div class="stage" data-stage="analyzing"><span class="stage-dot"></span>Analyzing</div>
+          <div class="stage" data-stage="clipping"><span class="stage-dot"></span>Clipping</div>
+        </div>
+      </div>
+
+      <div id="emptyState" class="empty">
+        <div class="empty-icon">🎬</div>
+        <h3>No job running</h3>
+        <p>Paste YouTube links on the left, pick how many clips you want, and hit
+           <strong>Generate clips</strong>. Everything runs on this machine.</p>
+      </div>
+
+      <div id="videoList" class="video-list"></div>
+    </section>
+  </main>
+
+  <!-- ============ Collapsible log ============ -->
+  <section class="logpanel">
+    <button id="logToggle" class="log-head" type="button" aria-expanded="false">
+      <span class="chev">▶</span>
+      <span>Console log</span>
+      <span id="logCount" class="log-count">0</span>
+      <span class="spacer"></span>
+      <span id="logCopy" class="link" role="button" tabindex="0">copy</span>
+      <span id="logClear" class="link" role="button" tabindex="0">clear</span>
+    </button>
+    <pre id="logBody" class="log-body hidden"></pre>
+  </section>
+
+</div>
+
+<!-- ============ Setup modal ============ -->
+<div id="setupModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Dependency check</h2>
+      <button id="setupClose" class="btn btn-ghost btn-sm" type="button">✕</button>
+    </div>
+    <div id="setupBody" class="modal-body">Checking...</div>
+    <div class="modal-foot">
+      <span id="setupMeta" class="hint"></span>
+      <button id="setupRefresh" class="btn btn-primary btn-sm" type="button">Re-check</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Library modal ============ -->
+<div id="libraryModal" class="modal hidden">
+  <div class="modal-card modal-wide">
+    <div class="modal-head">
+      <h2>Clip library</h2>
+      <button id="libraryClose" class="btn btn-ghost btn-sm" type="button">✕</button>
+    </div>
+    <div id="libraryBody" class="modal-body">Loading...</div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
